@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureBlogs - Login</title>
+    <link rel="stylesheet" href="/css/login.css">
+</head>
+<body>
+    <div class="container">
+        <div class="warning-banner">Educational Use Only: Vulnerable App</div>
+        <div class="firewall">🔒</div>
+        
+        <h2>DW<span style="color: var(--accent);"> SECURITY</span></h2>
+        
+        <form action="/login" method="POST">
+            <div class="input-group">
+                <label for="username">Username</label>
+                <input type="text" id="username" name="username" placeholder="Enter your username" autocomplete="off">
+                <div class="input-hints">Hint: admin</div>
+            </div>
+            
+            <div class="input-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Enter your password" autocomplete="off">
+                <div class="input-hints">Hint: ' OR '1'='1</div>
+            </div>
+            
+            <input type="checkbox" onclick="showPassword()"> Show Password
+
+            <button type="submit">LOG IN <span class="blink">_</span></button>
+        </form>
+        
+        <div class="security-note">
+            🔓 Security Assessment: <span style="color: var(--primary);">CRITICAL</span> - SQL Injection Vulnerable
+        </div>
+        
+        <div class="binary">
+            01010011 01010001 01001100 00100000 01001001 01101110 01101010 01100101 01100011 01110100 01101001 01101111 01101110
+        </div>
+    </div>
+
+    <script>
+        function showPassword() {
+            var x = document.getElementById("password");
+            if (x.type === "password") {
+                x.type = "text";
+            } else {
+                x.type = "password";
+            }
+        }
+    </script>
+    
+</body>
+</html>
