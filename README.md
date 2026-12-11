@@ -1,108 +1,91 @@
-# SQLINJECTION
+# SQL Injection Training Lab
 
-A deliberately vulnerable web application designed to demonstrate SQL injection vulnerabilities for educational purposes.
+A small Node.js + Express + SQLite web application that demonstrates SQL injection in a realistic blog workflow. The repository keeps vulnerable routes for authorized local practice and adds a separate secure implementation for comparison.
 
-⚠️ **WARNING** - This application contains intentional security vulnerabilities.
-
-## Project Overview
-
-SQLINJECTION is a **lightweight** web app built for a **university project** to demonstrate **SQL injection vulnerabilities**. Unlike most existing tools that require complex setups with external databases, multiple dependencies, or Docker, this app uses only Node.js and an embedded SQLite database, making it easy to run in under a minute.
-
-it features a simple blog system with user authentication, posting  and search functionality, all vulnerable to SQL injection attacks. and it shows both vulnerable code and secure alternatives side-by-side. 
+> WARNING: The vulnerable endpoints are intentional. Run this project only on a computer or VM you control. The server binds to 127.0.0.1 by default. Never expose it to the Internet or use real credentials/data.
 
 ## Features
 
-- Intentionally vulnerable login system
-- Blog and vulnerable post creation
-- Search functionality vulnerable to SQL injection
-- SQLite database (pre-configured)
-- JWT authentication with HTTP-only cookies
+### Vulnerable exercises
+- Authentication bypass through POST /login.
+- SQL injection through GET /?search=.
+- SQL injection through POST /create-post.
+- Optional SQL query logging for local learning.
 
-## Screenshots
-![Login screen](./screenshots/login-screen.png)
-![Main page](./screenshots/blog.png)
-The frontend for this project was generated with AI to quickly prototype the user interface. The focus of this project is on the backend implementation
+### Secure comparison
+- POST /secure/login uses a parameterized lookup and a per-user scrypt password hash.
+- GET /secure uses a parameterized search query.
+- POST /secure/create-post uses a parameterized INSERT and validates field lengths.
+- Authentication cookies are HttpOnly, SameSite=Strict and Secure in production.
+- State-changing actions use a CSRF double-submit token.
+- Database initialization is idempotent and does not drop tables.
+
+## Requirements
+
+- Node.js 22.14 or later
+- npm
 
 ## Installation
 
-### Prerequisites
-- Node.js v22.14.0
+    git clone https://github.com/DuongChan23/SQLINJECTION.git
+    cd SQLINJECTION
+    npm ci
+    cp .env.example .env
 
-### Setup
-1. Clone the repository:
-   ```
-   git clone https://github.com/DuongChan23/SQLINJECTION.git
-   cd SQLINJECTION
-   ```
+Open .env and set a long random JWT_SECRET if you plan to share the lab. For a local-only development run, the application can generate an ephemeral secret when the variable is empty.
 
-2. Install dependencies:
-   ```
-   npm install
-   ```
+Start the server:
 
-3. Start the application:
-   ```
-   node server.js
-   ```
+    npm start
 
-4. Access the application at:
-   ```
-   http://localhost:3000
-   ```
+Open http://127.0.0.1:3000/login for the vulnerable exercise or http://127.0.0.1:3000/secure/login for the secure comparison.
 
-### Default Credentials
-- Username: `admin`
-- Password: `admin`
+## Demo accounts
 
-## Reset Database
+| Username | Password |
+|---|---|
+| admin | admin |
+| theTechGuy | pass12345 |
+| Hack3rOne | aaa2568 |
+| Rand0mUser | 6689bbp |
+| demo_user | demo1234 |
 
-If you need to reset the database to its default state, simply:
+These are synthetic training credentials only. Never reuse them elsewhere.
 
-1. Open `server.js`
-2. Uncomment the `seedDatabase()` function call at the beginning
-3. Run the server once to rebuild the database
-4. Comment out the line again to prevent recreating the database on future starts (if u don't want data to be reset each time)
+## Test and retest
 
-## Project Structure
+Run the database and HTTP integration tests:
 
-```
-├── server.js       # Main application file with routes and controllers
-├── database.js     # Database configuration and setup
-├── database.db     # SQLite database file
-├── views/          # HTML templates
-│   ├── login.html  # Login page
-│   └── blog.ejs    # Blog page
-├── LICENSE         # License file
-└── package.json    # Node project configuration
-```
+    npm test
 
-##  Note
+The suite checks the intentionally vulnerable login/search behavior, rejection by secure parameterized routes, CSRF enforcement, and database initialization. See [SECURITY_TEST_PLAN.md](SECURITY_TEST_PLAN.md) for individual test cases and [PENTEST_REPORT.md](PENTEST_REPORT.md) for the findings and remediation summary.
 
-This app **prints the raw SQL query** being executed to the terminal when login/search is attempted. This helps demonstrate how user input affects the query structure and allows for easier debugging and learning.
-![Executed SQL Queries](./screenshots/executed_sql_queries.png)
+## Reset the local database
 
-## Security Notes
+Stop the server, delete database/database.db, and start it again. The database module recreates the schema and demo records automatically. Initialization no longer drops tables on each start.
 
-This application intentionally demonstrates insecure coding practices:
+## Useful commands
 
-- Direct inclusion of user input in SQL queries
-- Lack of input sanitization
+    npm run dev
+    npm test
+    node --check server.js
+    node --check database/database.js
 
-The code includes commented out examples of secure alternatives (parameterized queries) for educational comparison, but these alternative implementations are not tested and may require adjustments to work properly.
+Set LAB_LOG_SQL=true in .env to print SQL statements for local learning. Login passwords are redacted from the vulnerable login log. Do not enable verbose logging with real user data.
 
-## Demonstration Ideas
+## Project structure
 
-1. **Authentication Bypass**: Try using `' OR '1'='1` in the password field
-2. **UNION Attacks**: Use the search function with `' UNION SELECT users.id, 'leaked', username, password FROM users --`
+- server.js — Express routes and authentication middleware.
+- database/database.js — SQLite connection, idempotent schema initialization and password hashing.
+- views/login.html — vulnerable login form.
+- views/blog.ejs — vulnerable blog interface.
+- views/secure-login.html and views/secure-blog.ejs — secure comparison interface.
+- tests/database.test.js — database initialization and password-hash tests.
+- tests/security.integration.test.js — local HTTP SQLi and CSRF regression tests.
+- SECURITY_TEST_PLAN.md — test cases and manual retest steps.
+- PENTEST_REPORT.md — findings, impact and remediation summary.
+- .github/workflows/ci.yml — automated Node.js checks.
 
-## License
+## Responsible use
 
-This is free and unencumbered software released into the public domain.
-
-Anyone is free to copy, modify, publish, use, compile, sell, or distribute this software, either in source code form or as a compiled binary, for any purpose, commercial or non-commercial, and by any means.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
-
-## Disclaimer
-
-The author's knowledge in security practices is limited. While comments in the code suggest secure alternatives, they are not guaranteed to be complete or error-free. This project should be viewed as a learning tool, not a reference for production security practices.
+Only test systems you own or have explicit permission to assess. The vulnerable routes are intentionally unsafe and are not production examples. See SECURITY.md for more guidance.
