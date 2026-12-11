@@ -90,6 +90,10 @@ test('vulnerable SQLi and secure comparison routes behave as documented', async 
   assert.equal(missingVulnerableCsrf.status, 403);
 
   // The same injection string is treated as a literal username by the secure route.
+  const anonymousSecureAccess = await request('/secure', {});
+  assert.equal(anonymousSecureAccess.status, 302);
+  assert.equal(anonymousSecureAccess.headers.get('location'), '/secure/login');
+
   const secureCookies = new Map();
   const secureLoginPage = await request('/secure/login', {}, secureCookies);
   assert.equal(secureLoginPage.status, 200);

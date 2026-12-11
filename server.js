@@ -65,8 +65,9 @@ function issueToken(res, user, mode) {
 }
 
 function verifyTokenMiddleware(req, res, next) {
+  const loginPath = req.path.startsWith('/secure') ? '/secure/login' : '/login';
   const token = req.cookies['jwt-token'];
-  if (!token) return res.redirect('/login');
+  if (!token) return res.redirect(loginPath);
 
   try {
     req.user = jwt.verify(token, secretKey);
@@ -74,7 +75,7 @@ function verifyTokenMiddleware(req, res, next) {
   } catch (error) {
     res.clearCookie('jwt-token', clearCookieOptions);
     res.clearCookie('csrf-token', { secure: isProduction, sameSite: 'strict', path: '/' });
-    return res.redirect('/login');
+    return res.redirect(loginPath);
   }
 }
 
