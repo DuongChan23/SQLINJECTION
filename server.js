@@ -20,7 +20,7 @@ app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 app.use(express.urlencoded({ extended: false, limit: '10kb' }));
 app.use(cookieParser());
-app.use(express.static(path.join(__dirname, 'views')));
+app.use('/css', express.static(path.join(__dirname, 'views', 'css')));
 app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('X-Frame-Options', 'DENY');
@@ -35,6 +35,24 @@ const cookieOptions = {
   maxAge: 24 * 60 * 60 * 1000,
   path: '/'
 };
+const clearCookieOptions = {
+  httpOnly: true,
+  secure: isProduction,
+  sameSite: 'strict',
+  path: '/'
+};
+const csrfCookieOptions = {
+  httpOnly: false,
+  secure: isProduction,
+  sameSite: 'strict',
+  maxAge: cookieOptions.maxAge,
+  path: '/'
+};
+
+function setCsrfCookie(res) {
+  const csrfToken = crypto.randomBytes(32).toString('hex');
+  res.cookie('csrf-token', csrfToken, csrfCookieOptions);
+}
 
 function issueToken(res, user, mode) {
   const token = jwt.sign(
@@ -42,18 +60,11 @@ function issueToken(res, user, mode) {
     secretKey,
     { expiresIn: '24h' }
   );
-  const csrfToken = crypto.randomBytes(32).toString('hex');
   res.cookie('jwt-token', token, cookieOptions);
-  res.cookie('csrf-token', csrfToken, {
-    httpOnly: false,
-    secure: isProduction,
-    sameSite: 'strict',
-    maxAge: cookieOptions.maxAge,
-    path: '/'
-  });
+  setCsrfCookie(res);
 }
 
-function authenticateMiddleware(req, res, next) {
+function verifyTokenMiddleware(req, res, next) {
   const token = req.cookies['jwt-token'];
   if (!token) return res.redirect('/login');
 
@@ -61,10 +72,18 @@ function authenticateMiddleware(req, res, next) {
     req.user = jwt.verify(token, secretKey);
     return next();
   } catch (error) {
-    res.clearCookie('jwt-token', cookieOptions);
-    res.clearCookie('csrf-token', { path: '/', secure: isProduction, sameSite: 'strict' });
+    res.clearCookie('jwt-token', clearCookieOptions);
+    res.clearCookie('csrf-token', { secure: isProduction, sameSite: 'strict', path: '/' });
     return res.redirect('/login');
   }
+}
+
+function authenticateMiddleware(req, res, next) {
+  return verifyTokenMiddleware(req, res, () => {
+    // Tokens created before the mode claim are treated as vulnerable-lab sessions.
+    if (req.user.mode === 'secure') return res.redirect('/secure');
+    return next();
+  });
 }
 
 function validateCsrf(req, res, next) {
@@ -84,7 +103,7 @@ function validateCsrf(req, res, next) {
 }
 
 function secureAuthMiddleware(req, res, next) {
-  return authenticateMiddleware(req, res, () => {
+  return verifyTokenMiddleware(req, res, () => {
     if (req.user.mode !== 'secure') return res.status(403).send('Please sign in through the secure demo.');
     return next();
   });
@@ -123,10 +142,11 @@ app.post('/login', (req, res) => {
 });
 
 app.get('/secure/login', (req, res) => {
+  if (!req.cookies['csrf-token']) setCsrfCookie(res);
   res.sendFile(path.join(__dirname, 'views', 'secure-login.html'));
 });
 
-app.post('/secure/login', (req, res) => {
+app.post('/secure/login', validateCsrf, (req, res) => {
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
   if (!username || !password || username.length > 80 || password.length > 200) {
@@ -227,8 +247,8 @@ app.post('/secure/create-post', secureAuthMiddleware, validateCsrf, (req, res) =
 });
 
 app.post('/logout', validateCsrf, (req, res) => {
-  res.clearCookie('jwt-token', cookieOptions);
-  res.clearCookie('csrf-token', { path: '/', secure: isProduction, sameSite: 'strict' });
+  res.clearCookie('jwt-token', clearCookieOptions);
+  res.clearCookie('csrf-token', { secure: isProduction, sameSite: 'strict', path: '/' });
   return res.redirect('/login');
 });
 

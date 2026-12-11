@@ -10,8 +10,9 @@
   <div class="container">
     <div class="warning-banner">SECURE IMPLEMENTATION DEMO</div>
     <h2>DW <span style="color: var(--accent);">SECURITY</span></h2>
-    <p>This login uses a parameterized query and a password hash.</p>
+    <p>This login uses a parameterized query, password hash and CSRF token.</p>
     <form action="/secure/login" method="POST">
+      <input type="hidden" id="csrfToken" name="csrfToken" value="">
       <div class="input-group">
         <label for="username">Username</label>
         <input id="username" name="username" type="text" maxlength="80" required autocomplete="username">
@@ -24,5 +25,11 @@
     </form>
     <p><a href="/login">Open vulnerable login lab</a></p>
   </div>
+  <script>
+    const csrfCookie = document.cookie.split('; ').find((item) => item.startsWith('csrf-token='));
+    if (csrfCookie) {
+      document.getElementById('csrfToken').value = decodeURIComponent(csrfCookie.substring('csrf-token='.length));
+    }
+  </script>
 </body>
 </html>
