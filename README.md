@@ -52,14 +52,24 @@ Open http://127.0.0.1:3000/login for the vulnerable exercise or http://127.0.0.1
 
 These are synthetic training credentials only. Never reuse them elsewhere.
 
+## Test and retest
+
+Run the database and HTTP integration tests:
+
+    npm test
+
+The suite checks the intentionally vulnerable login/search behavior, rejection by secure parameterized routes, CSRF enforcement, and database initialization. See [SECURITY_TEST_PLAN.md](SECURITY_TEST_PLAN.md) for individual test cases and [PENTEST_REPORT.md](PENTEST_REPORT.md) for the findings and remediation summary.
+
 ## Reset the local database
 
 Stop the server, delete database/database.db, and start it again. The database module recreates the schema and demo records automatically. Initialization no longer drops tables on each start.
 
 ## Useful commands
 
-    npm test
     npm run dev
+    npm test
+    node --check server.js
+    node --check database/database.js
 
 Set LAB_LOG_SQL=true in .env to print SQL statements for local learning. Login passwords are redacted from the vulnerable login log. Do not enable verbose logging with real user data.
 
@@ -71,6 +81,9 @@ Set LAB_LOG_SQL=true in .env to print SQL statements for local learning. Login p
 - views/blog.ejs — vulnerable blog interface.
 - views/secure-login.html and views/secure-blog.ejs — secure comparison interface.
 - tests/database.test.js — database initialization and password-hash tests.
+- tests/security.integration.test.js — local HTTP SQLi and CSRF regression tests.
+- SECURITY_TEST_PLAN.md — test cases and manual retest steps.
+- PENTEST_REPORT.md — findings, impact and remediation summary.
 - .github/workflows/ci.yml — automated Node.js checks.
 
 ## Responsible use
