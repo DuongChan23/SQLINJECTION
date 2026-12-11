@@ -15,7 +15,10 @@
         <input type="text" name="search" placeholder="Search posts..." value="<%= query || '' %>">
         <button type="submit">Search</button>
       </form>
-      <form action="/logout" method="POST"><button type="submit" class="logout-btn">LOGOUT</button></form>
+      <form action="/logout" method="POST">
+        <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
+        <button type="submit" class="logout-btn">LOGOUT</button>
+      </form>
     </div>
   </header>
   <main>
@@ -35,6 +38,7 @@
     <div class="new-post">
       <h2>Create New Post</h2>
       <form method="POST" action="/secure/create-post">
+        <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
         <div class="input-group">
           <label for="post-title">Title</label>
           <input id="post-title" name="title" maxlength="120" required>

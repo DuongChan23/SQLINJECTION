@@ -42,7 +42,15 @@ function issueToken(res, user, mode) {
     secretKey,
     { expiresIn: '24h' }
   );
+  const csrfToken = crypto.randomBytes(32).toString('hex');
   res.cookie('jwt-token', token, cookieOptions);
+  res.cookie('csrf-token', csrfToken, {
+    httpOnly: false,
+    secure: isProduction,
+    sameSite: 'strict',
+    maxAge: cookieOptions.maxAge,
+    path: '/'
+  });
 }
 
 function authenticateMiddleware(req, res, next) {
@@ -54,8 +62,25 @@ function authenticateMiddleware(req, res, next) {
     return next();
   } catch (error) {
     res.clearCookie('jwt-token', cookieOptions);
+    res.clearCookie('csrf-token', { path: '/', secure: isProduction, sameSite: 'strict' });
     return res.redirect('/login');
   }
+}
+
+function validateCsrf(req, res, next) {
+  const cookieToken = String(req.cookies['csrf-token'] || '');
+  const submittedToken = String(req.body.csrfToken || '');
+  if (!cookieToken || !submittedToken) {
+    return res.status(403).send('Missing CSRF token.');
+  }
+
+  const cookieBuffer = Buffer.from(cookieToken, 'utf8');
+  const submittedBuffer = Buffer.from(submittedToken, 'utf8');
+  if (cookieBuffer.length !== submittedBuffer.length ||
+      !crypto.timingSafeEqual(cookieBuffer, submittedBuffer)) {
+    return res.status(403).send('Invalid CSRF token.');
+  }
+  return next();
 }
 
 function secureAuthMiddleware(req, res, next) {
@@ -101,7 +126,7 @@ app.get('/secure/login', (req, res) => {
   res.sendFile(path.join(__dirname, 'views', 'secure-login.html'));
 });
 
-app.post('/secure/login', async (req, res) => {
+app.post('/secure/login', (req, res) => {
   const username = String(req.body.username || '').trim();
   const password = String(req.body.password || '');
   if (!username || !password || username.length > 80 || password.length > 200) {
@@ -140,12 +165,13 @@ app.get('/', authenticateMiddleware, (req, res) => {
     return res.render('blog', {
       username: req.user.username,
       posts: rows,
-      query: search
+      query: search,
+      csrfToken: req.cookies['csrf-token'] || ''
     });
   });
 });
 
-app.post('/create-post', authenticateMiddleware, (req, res) => {
+app.post('/create-post', authenticateMiddleware, validateCsrf, (req, res) => {
   const title = String(req.body.title || '');
   const content = String(req.body.content || '');
   const authorId = Number(req.user.id);
@@ -177,12 +203,13 @@ app.get('/secure', secureAuthMiddleware, (req, res) => {
     return res.render('secure-blog', {
       username: req.user.username,
       posts: rows,
-      query: search
+      query: search,
+      csrfToken: req.cookies['csrf-token'] || ''
     });
   });
 });
 
-app.post('/secure/create-post', secureAuthMiddleware, (req, res) => {
+app.post('/secure/create-post', secureAuthMiddleware, validateCsrf, (req, res) => {
   const title = String(req.body.title || '').trim();
   const content = String(req.body.content || '').trim();
   if (!title || title.length > 120 || content.length > 5000) {
@@ -199,8 +226,9 @@ app.post('/secure/create-post', secureAuthMiddleware, (req, res) => {
   );
 });
 
-app.post('/logout', (req, res) => {
+app.post('/logout', validateCsrf, (req, res) => {
   res.clearCookie('jwt-token', cookieOptions);
+  res.clearCookie('csrf-token', { path: '/', secure: isProduction, sameSite: 'strict' });
   return res.redirect('/login');
 });
 
@@ -219,4 +247,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { app, start, authenticateMiddleware, secureAuthMiddleware };
+module.exports = { app, start, authenticateMiddleware, secureAuthMiddleware, validateCsrf };
