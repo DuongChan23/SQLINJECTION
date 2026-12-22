@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in | Secure Blog</title>
+  <link rel="stylesheet" href="/css/blog.css">
+</head>
+<body>
+  <main class="login">
+    <p class="app-label">SQL Injection Lab · Secure</p>
+    <h1>Sign in</h1>
+    <% if (error) { %><p role="alert"><%= error %></p><% } %>
+    <form action="/secure/login" method="post">
+      <input type="hidden" name="csrfToken" value="<%= csrfToken %>">
+      <label for="username">Username</label>
+      <input id="username" name="username" maxlength="80" required autocomplete="username">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" maxlength="200" required autocomplete="current-password">
+      <button type="submit">Sign in</button>
+    </form>
+  </main>
+</body>
+</html>

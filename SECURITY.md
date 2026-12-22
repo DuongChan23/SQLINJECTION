@@ -1,12 +1,5 @@
-# Security and safe use
+# Phạm vi sử dụng Secure App
 
-This repository is an intentionally vulnerable SQL injection training lab. It is not a production application.
+Chạy ứng dụng trên máy hoặc máy ảo bạn kiểm soát. Ứng dụng lắng nghe ở `127.0.0.1` và phục vụ mục đích demo local. Dùng tài khoản và dữ liệu mẫu. Tạo khóa JWT riêng cho từng bản cài đặt và lưu khóa trong `.env`.
 
-- Run it only on a machine or isolated VM you control.
-- The default bind address is 127.0.0.1. Do not change it to 0.0.0.0 or expose the port publicly.
-- Use only the demo accounts and synthetic data in this repository.
-- Never enter real passwords, tokens, or personal information.
-- The vulnerable routes intentionally concatenate user input into SQL. Do not copy those patterns into real applications.
-- The secure demonstration uses parameterized SQL and a per-user scrypt password hash.
-- Set a strong JWT_SECRET before sharing the application with other people.
-- Report accidental vulnerabilities in the secure demonstration through GitHub Issues.
+Để báo cáo vấn đề bảo mật của bản Secure, liên hệ maintainer qua [GitHub Security](https://github.com/DuongChan23/SQLINJECTION/security). Giữ khóa, cookie và dữ liệu người dùng ngoài báo cáo công khai.

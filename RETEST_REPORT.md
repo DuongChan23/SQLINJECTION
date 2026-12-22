@@ -1,0 +1,14 @@
+# Báo cáo kiểm thử lại bản Secure
+
+Kết quả trong [log local](evidence/local-verification.txt) được ghi trên Windows với Node.js 24 và SQLite tạm. Log có dấu thời gian, phiên bản công cụ, SHA-256 của các tệp chính và mã thoát.
+
+| Kiểm tra | Kết quả tại lần chạy đã lưu |
+| --- | --- |
+| Cú pháp JavaScript | 3/3 đạt |
+| Luồng đăng nhập, tạo bài, tìm kiếm và đăng xuất | Đạt. Tiêu đề có dấu nháy được lưu và tìm theo dữ liệu chữ. |
+| Validation, CSRF và Origin | Đạt. Yêu cầu không hợp lệ bị từ chối. |
+| Persistence và phân tách cấu hình | Đạt. Bài còn sau restart. Hai instance có database và khóa riêng. |
+| Từ chối schema cũ | Đạt. Schema đối chiếu giữ nguyên. |
+| npm audit | 0 lỗ hổng được báo tại thời điểm chạy. |
+
+Ảnh trong [danh mục minh chứng](evidence/README.md) ghi nhận giao diện thực tế. Các ca kiểm thử trên là kiểm thử phòng thủ cho Secure. Phần so sánh hành vi thực nghiệm của bản Vulnerable và ảnh trước khắc phục chưa được ghi nhận.

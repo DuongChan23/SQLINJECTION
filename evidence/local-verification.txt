@@ -1,0 +1,62 @@
+SQLINJECTION Secure App - Local verification
+UTC: 2026-12-22T10:02:52Z
+Node: v24.21.0
+npm: 11.19.0
+Scope: secure-app working copy; integration tests use temporary SQLite databases.
+Source fingerprints (SHA-256):
+  server.js  23052d702790e603ef07adb7e3a172f00d57c23ca82868176ab7c15039a3cdf8
+  database.js  371a0dd3daa0dbe8aab2821de55c49e06d81338b87d942519410ccd7c4543e1a
+  package-lock.json  449c9a8a8412265f78747ec85710357ae570b4377fc22f378406c94929cf4c4e
+  test/app.test.js  be7e617002fe96676f10b244c340a9204d4f783139bbc29b48d72e4855a01abb
+
+> npm.cmd run check
+
+> sqlinjection-secure-app@1.0.0 check
+> node --check server.js && node --check database.js && node --check test/app.test.js
+
+Exit code: 0
+
+> npm.cmd test -- --test-reporter=tap
+
+> sqlinjection-secure-app@1.0.0 test
+> node --test --test-reporter=tap
+
+TAP version 13
+# Subtest: normal login, publishing, literal search, logout and session revocation
+ok 1 - normal login, publishing, literal search, logout and session revocation
+  ---
+  duration_ms: 238.3414
+  type: 'test'
+  ...
+# Subtest: rejects invalid credentials, missing CSRF, foreign origin and invalid form fields
+ok 2 - rejects invalid credentials, missing CSRF, foreign origin and invalid form fields
+  ---
+  duration_ms: 173.4896
+  type: 'test'
+  ...
+# Subtest: persists posts over restart and keeps independently configured databases apart
+ok 3 - persists posts over restart and keeps independently configured databases apart
+  ---
+  duration_ms: 328.2433
+  type: 'test'
+  ...
+# Subtest: refuses a pre-existing database that belongs to a different app
+ok 4 - refuses a pre-existing database that belongs to a different app
+  ---
+  duration_ms: 75.3559
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 4
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1021.8779
+Exit code: 0
+
+> npm.cmd audit --audit-level=high
+found 0 vulnerabilities
+Exit code: 0

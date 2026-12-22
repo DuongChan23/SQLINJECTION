@@ -1,26 +1,20 @@
 {
-  "name": "sqlinjection",
+  "name": "sqlinjection-secure-app",
   "version": "1.0.0",
-  "description": "An isolated SQL injection training lab with vulnerable and secure implementations.",
-  "main": "server.js",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.15.0 <25"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
-    "dev": "node --watch --env-file-if-exists=.env server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "check": "node --check server.js && node --check database.js && node --check test/app.test.js"
   },
-  "keywords": [
-    "sql-injection",
-    "cybersecurity",
-    "web-security",
-    "training-lab"
-  ],
-  "author": "DuongChan23",
-  "license": "ISC",
   "dependencies": {
     "cookie-parser": "^1.4.7",
     "ejs": "^3.1.10",
     "express": "^4.21.2",
-    "jsonwebtoken": "^9.0.2",
-    "sqlite3": "^5.1.7"
+    "jsonwebtoken": "^9.0.2"
   }
 }

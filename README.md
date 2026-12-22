@@ -1,91 +1,41 @@
-# SQL Injection Training Lab
+# SQLINJECTION Secure App
 
-A small Node.js + Express + SQLite web application that demonstrates SQL injection in a realistic blog workflow. The repository keeps vulnerable routes for authorized local practice and adds a separate secure implementation for comparison.
+Bản Secure độc lập của dự án [DuongChan23/SQLINJECTION](https://github.com/DuongChan23/SQLINJECTION/tree/f030c68d4ec522bfc5c7319cdb6dcfe42a94f3c6). Ứng dụng blog có đăng nhập, tìm kiếm, tạo bài và đăng xuất. Đích triển khai là môi trường demo local.
 
-> WARNING: The vulnerable endpoints are intentional. Run this project only on a computer or VM you control. The server binds to 127.0.0.1 by default. Never expose it to the Internet or use real credentials/data.
+## Chạy local
 
-## Features
+Yêu cầu Node.js 24.15 trở lên trong nhánh 24 và npm. Chạy `npm ci --ignore-scripts`, sau đó sao chép `.env.example` thành `.env`. Điền `SECURE_JWT_SECRET`, `SECURE_BOOTSTRAP_USERNAME` và `SECURE_BOOTSTRAP_PASSWORD` (ít nhất 12 ký tự). Tạo khóa riêng bằng lệnh dưới đây và lưu kết quả trong `.env`.
 
-### Vulnerable exercises
-- Authentication bypass through POST /login.
-- SQL injection through GET /?search=.
-- SQL injection through POST /create-post.
-- Optional SQL query logging for local learning.
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+npm start
+```
 
-### Secure comparison
-- POST /secure/login uses a parameterized lookup and a per-user scrypt password hash.
-- GET /secure uses a parameterized search query.
-- POST /secure/create-post uses a parameterized INSERT and validates field lengths.
-- Authentication cookies are HttpOnly, SameSite=Strict and Secure in production.
-- State-changing actions use a CSRF double-submit token.
-- Database initialization is idempotent and does not drop tables.
+Mở [trang đăng nhập Secure](http://127.0.0.1:3001/secure/login) hoặc kiểm tra [health endpoint](http://127.0.0.1:3001/healthz). Sau khi tạo database thành công, có thể xóa hai biến bootstrap khỏi `.env`. Database lưu tại `data/secure.sqlite` mặc định. Giữ file này khi khởi động lại. Dùng `Ctrl+C` để dừng ứng dụng.
 
-## Requirements
+## Ảnh demo
 
-- Node.js 22.14 or later
-- npm
+Trang đăng nhập Secure.
 
-## Installation
+![Form đăng nhập của ứng dụng Secure](evidence/secure-login.png)
 
-    git clone https://github.com/DuongChan23/SQLINJECTION.git
-    cd SQLINJECTION
-    npm ci
-    cp .env.example .env
+Trang blog sau khi đăng nhập, hiển thị bài mẫu, ô tìm kiếm và form tạo bài.
 
-Open .env and set a long random JWT_SECRET if you plan to share the lab. For a local-only development run, the application can generate an ephemeral secret when the variable is empty.
+![Giao diện trang blog Secure](evidence/secure-blog.png)
 
-Start the server:
+## Kiểm tra local
 
-    npm start
+```sh
+npm run check
+npm test
+npm audit --audit-level=high
+```
 
-Open http://127.0.0.1:3000/login for the vulnerable exercise or http://127.0.0.1:3000/secure/login for the secure comparison.
+Các ca kiểm thử chạy HTTP trên loopback với cổng động và SQLite tạm. Bạn có thể chạy toàn bộ kiểm tra từ terminal. [Kết quả kiểm thử local](evidence/local-verification.txt) ghi lại kết quả cú pháp, 4 ca kiểm thử và npm audit. Gói portfolio chạy kiểm thử local và có thể dùng mà không cần GitHub Actions. Xem [kiến trúc](ARCHITECTURE.md) và [kế hoạch kiểm thử](SECURITY_TEST_PLAN.md).
 
-## Demo accounts
+## Hồ sơ portfolio
 
-| Username | Password |
-|---|---|
-| admin | admin |
-| theTechGuy | pass12345 |
-| Hack3rOne | aaa2568 |
-| Rand0mUser | 6689bbp |
-| demo_user | demo1234 |
-
-These are synthetic training credentials only. Never reuse them elsewhere.
-
-## Test and retest
-
-Run the database and HTTP integration tests:
-
-    npm test
-
-The suite checks the intentionally vulnerable login/search behavior, rejection by secure parameterized routes, CSRF enforcement, and database initialization. See [SECURITY_TEST_PLAN.md](SECURITY_TEST_PLAN.md) for individual test cases and [PENTEST_REPORT.md](PENTEST_REPORT.md) for the findings and remediation summary.
-
-## Reset the local database
-
-Stop the server, delete database/database.db, and start it again. The database module recreates the schema and demo records automatically. Initialization no longer drops tables on each start.
-
-## Useful commands
-
-    npm run dev
-    npm test
-    node --check server.js
-    node --check database/database.js
-
-Set LAB_LOG_SQL=true in .env to print SQL statements for local learning. Login passwords are redacted from the vulnerable login log. Do not enable verbose logging with real user data.
-
-## Project structure
-
-- server.js — Express routes and authentication middleware.
-- database/database.js — SQLite connection, idempotent schema initialization and password hashing.
-- views/login.html — vulnerable login form.
-- views/blog.ejs — vulnerable blog interface.
-- views/secure-login.html and views/secure-blog.ejs — secure comparison interface.
-- tests/database.test.js — database initialization and password-hash tests.
-- tests/security.integration.test.js — local HTTP SQLi and CSRF regression tests.
-- SECURITY_TEST_PLAN.md — test cases and manual retest steps.
-- PENTEST_REPORT.md — findings, impact and remediation summary.
-- .github/workflows/ci.yml — automated Node.js checks.
-
-## Responsible use
-
-Only test systems you own or have explicit permission to assess. The vulnerable routes are intentionally unsafe and are not production examples. See SECURITY.md for more guidance.
+- [Báo cáo khắc phục](REMEDIATION_REPORT.md)
+- [Báo cáo kiểm thử lại](RETEST_REPORT.md)
+- [Danh mục minh chứng](evidence/README.md)
+- [Mô tả dự án cho CV](CV.md)

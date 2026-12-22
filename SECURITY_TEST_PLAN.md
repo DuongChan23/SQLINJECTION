@@ -1,44 +1,13 @@
-# SQL Injection Lab — Security Test Plan
+# Kế hoạch kiểm thử phòng thủ
 
-## Scope and safety
+| Phạm vi | Tiêu chí |
+| --- | --- |
+| SQLI-01 | Tài khoản đúng đăng nhập được. Mật khẩu sai bị từ chối. Truy vấn dùng placeholder. |
+| SQLI-02 | Tìm được tiêu đề có dấu nháy trong dữ liệu thông thường. Từ khóa không khớp trả danh sách rỗng. |
+| SQLI-03 | Tiêu đề và nội dung được lưu và hiển thị đúng. Form không hợp lệ không tạo bài. |
+| AUTH | Trang blog yêu cầu phiên hợp lệ. Sau logout, cookie của phiên cũ mất hiệu lực. |
+| CSRF | Thiếu token hoặc origin khác làm yêu cầu tạo bài bị từ chối. |
+| DB | Bài viết còn sau restart. Schema từ ứng dụng khác bị từ chối. |
+| Isolation | Hai HTTP server Secure cấu hình DB và khóa riêng. Dữ liệu bài viết và phiên không dùng chung. |
 
-All tests target the local Node.js application on an ephemeral loopback port and an isolated temporary SQLite database. Do not run these payloads against systems without explicit authorization. The vulnerable routes are intentionally vulnerable; the secure routes are the remediation comparison.
-
-## Automated tests
-
-Run:
-
-    npm ci
-    npm test
-
-| ID | Test | Route | Expected result |
-|---|---|---|---|
-| SQLI-01 | Submit username `admin' OR '1'='1` with an incorrect password | `POST /login` | Vulnerable login is bypassed in the training route |
-| SQLI-02 | Search using `%' OR 1=1 -- ` | `GET /?search=...` | Vulnerable query returns posts because input is concatenated |
-| SQLI-03 | Submit the same login payload to secure login | `POST /secure/login` | HTTP 401; the input is treated as a literal username |
-| SQLI-04 | Search with the same SQL-like string | `GET /secure?search=...` | Parameterized query returns no matching posts |
-| CSRF-01 | Create a post without a CSRF token | `POST /secure/create-post` | HTTP 403 |
-| CSRF-02 | Create a post with the current CSRF token | `POST /secure/create-post` | HTTP 302; post is created |
-| DB-01 | Initialize database twice | database module | Existing posts remain; initialization is idempotent |
-
-The test suite also verifies that secure login accepts the documented demo password, secure search renders safely, and secure logout requires a CSRF token.
-
-## Manual verification
-
-1. Start the application with `npm start`.
-2. Open `http://127.0.0.1:3000/login`.
-3. Use the SQLI-01 payload to observe the vulnerable login behavior.
-4. Open `http://127.0.0.1:3000/secure/login` and submit the same payload; it must be rejected.
-5. Compare the search behavior on `/` and `/secure`.
-6. Verify that the secure create-post form works normally and rejects a missing or incorrect CSRF token.
-
-## Evidence to retain for a portfolio
-
-For each test, capture:
-- The exact request method, route, and sanitized test payload.
-- The HTTP status and relevant response evidence.
-- A screenshot of the vulnerable behavior.
-- A screenshot of the secure route rejecting or safely handling the same input.
-- A short explanation of impact, root cause, remediation, and retest result.
-
-Do not capture real secrets, personal data, or unrelated browser content.
+Test tạo hai HTTP server độc lập trong cùng runner để xác minh cấu hình. Ảnh UI và minh chứng thực nghiệm của bản lab trước đây vẫn cần bổ sung nếu sử dụng trong báo cáo portfolio.

@@ -1,271 +1,210 @@
-// SQL Injection training lab. Vulnerable routes are intentional and must remain local-only.
-const crypto = require('crypto');
-const path = require('path');
-const express = require('express');
-const jwt = require('jsonwebtoken');
-const cookieParser = require('cookie-parser');
-const { db, initDatabase, verifyPassword } = require('./database/database');
+import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import jwt from 'jsonwebtoken';
+import { openDatabase } from './database.js';
 
-const app = express();
-const port = Number(process.env.PORT || 3000);
-const host = process.env.HOST || '127.0.0.1';
-const isProduction = process.env.NODE_ENV === 'production';
-const secretKey = process.env.JWT_SECRET || (isProduction ? null : crypto.randomBytes(64).toString('hex'));
+const host = '127.0.0.1';
+const sessionCookie = 'sqlinj_secure_session';
+const loginCookie = 'sqlinj_secure_login';
+const tokenAge = 60 * 60;
+const jwtOptions = { issuer: 'sqlinjection-secure', audience: 'sqlinjection-secure-app' };
+const cookieOptions = { httpOnly: true, sameSite: 'strict', path: '/' };
+const deriveKey = promisify(scrypt);
+const makeToken = () => randomBytes(32).toString('hex');
+const unixTime = () => Math.floor(Date.now() / 1000);
 
-if (!secretKey) {
-  throw new Error('JWT_SECRET must be configured when NODE_ENV=production.');
+function verifyToken(actual, expected) {
+  if (typeof actual !== 'string' || typeof expected !== 'string') return false;
+  if (!/^[0-9a-f]{64}$/.test(actual) || !/^[0-9a-f]{64}$/.test(expected)) return false;
+  return timingSafeEqual(Buffer.from(actual, 'hex'), Buffer.from(expected, 'hex'));
 }
 
-app.set('view engine', 'ejs');
-app.set('views', path.join(__dirname, 'views'));
-app.use(express.urlencoded({ extended: false, limit: '10kb' }));
-app.use(cookieParser());
-app.use('/css', express.static(path.join(__dirname, 'views', 'css')));
-app.use((req, res, next) => {
-  res.set('X-Content-Type-Options', 'nosniff');
-  res.set('X-Frame-Options', 'DENY');
-  res.set('Referrer-Policy', 'no-referrer');
-  next();
-});
-
-const cookieOptions = {
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: 'strict',
-  maxAge: 24 * 60 * 60 * 1000,
-  path: '/'
-};
-const clearCookieOptions = {
-  httpOnly: true,
-  secure: isProduction,
-  sameSite: 'strict',
-  path: '/'
-};
-const csrfCookieOptions = {
-  httpOnly: false,
-  secure: isProduction,
-  sameSite: 'strict',
-  maxAge: cookieOptions.maxAge,
-  path: '/'
-};
-
-function setCsrfCookie(res) {
-  const csrfToken = crypto.randomBytes(32).toString('hex');
-  res.cookie('csrf-token', csrfToken, csrfCookieOptions);
+async function makePasswordHash(password) {
+  const salt = randomBytes(16).toString('hex');
+  const key = await deriveKey(password, salt, 64);
+  return salt + ':' + key.toString('hex');
 }
 
-function issueToken(res, user, mode) {
-  const token = jwt.sign(
-    { id: user.id, username: user.username, mode },
-    secretKey,
-    { expiresIn: '24h' }
-  );
-  res.cookie('jwt-token', token, cookieOptions);
-  setCsrfCookie(res);
+async function validPassword(password, hash) {
+  const [salt, expected] = hash.split(':');
+  const key = await deriveKey(password, salt, 64);
+  return timingSafeEqual(key, Buffer.from(expected, 'hex'));
 }
 
-function verifyTokenMiddleware(req, res, next) {
-  const loginPath = req.path.startsWith('/secure') ? '/secure/login' : '/login';
-  const token = req.cookies['jwt-token'];
-  if (!token) return res.redirect(loginPath);
+function input(value, maxLength, trim = true) {
+  if (typeof value !== 'string' || value.length > maxLength) return null;
+  return trim ? value.trim() : value;
+}
 
-  try {
-    req.user = jwt.verify(token, secretKey);
-    return next();
-  } catch (error) {
-    res.clearCookie('jwt-token', clearCookieOptions);
-    res.clearCookie('csrf-token', { secure: isProduction, sameSite: 'strict', path: '/' });
-    return res.redirect(loginPath);
+function configuration(env) {
+  const port = Number(env.SECURE_PORT ?? 3001);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid SECURE_PORT.');
+  const secret = env.SECURE_JWT_SECRET;
+  if (typeof secret !== 'string' || !/^[0-9a-f]{64}$/.test(secret)) {
+    throw new Error('SECURE_JWT_SECRET must be 64 lowercase hexadecimal characters.');
   }
+  const username = input(env.SECURE_BOOTSTRAP_USERNAME, 80);
+  const password = input(env.SECURE_BOOTSTRAP_PASSWORD, 200, false);
+  if ((username || password) && (!username || !password || password.length < 12)) {
+    throw new Error('Specify a bootstrap username and a password of at least 12 characters.');
+  }
+  return { port, secret, dbPath: resolve(import.meta.dirname, env.SECURE_DB_PATH || 'data/secure.sqlite'), username, password };
 }
 
-function authenticateMiddleware(req, res, next) {
-  return verifyTokenMiddleware(req, res, () => {
-    // Tokens created before the mode claim are treated as vulnerable-lab sessions.
-    if (req.user.mode === 'secure') return res.redirect('/secure');
-    return next();
+function createApp(db, config, fallbackHash, logger) {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('view engine', 'ejs');
+  app.set('views', resolve(import.meta.dirname, 'views'));
+
+  app.use((req, res, next) => {
+    const authority = host + ':' + req.socket.localPort;
+    if (req.get('host') !== authority) return res.status(400).send('Invalid host.');
+    res.set({
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+      'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'same-origin'
+    });
+    if (req.method === 'POST' && req.get('origin') && req.get('origin') !== 'http://' + authority) {
+      return res.status(403).send('Request origin rejected.');
+    }
+    next();
   });
-}
+  app.use('/css', express.static(resolve(import.meta.dirname, 'public')));
+  app.use(express.urlencoded({ extended: false, limit: '64kb', parameterLimit: 8 }));
+  app.use(cookieParser());
 
-function validateCsrf(req, res, next) {
-  const cookieToken = String(req.cookies['csrf-token'] || '');
-  const submittedToken = String(req.body.csrfToken || '');
-  if (!cookieToken || !submittedToken) {
-    return res.status(403).send('Missing CSRF token.');
+  function loginPage(req, res, status = 200, error = '') {
+    const csrfToken = /^[0-9a-f]{64}$/.test(req.cookies[loginCookie]) ? req.cookies[loginCookie] : makeToken();
+    res.cookie(loginCookie, csrfToken, { ...cookieOptions, maxAge: 15 * 60 * 1000 });
+    return res.status(status).render('login', { csrfToken, error });
   }
 
-  const cookieBuffer = Buffer.from(cookieToken, 'utf8');
-  const submittedBuffer = Buffer.from(submittedToken, 'utf8');
-  if (cookieBuffer.length !== submittedBuffer.length ||
-      !crypto.timingSafeEqual(cookieBuffer, submittedBuffer)) {
-    return res.status(403).send('Invalid CSRF token.');
-  }
-  return next();
-}
-
-function secureAuthMiddleware(req, res, next) {
-  return verifyTokenMiddleware(req, res, () => {
-    if (req.user.mode !== 'secure') return res.status(403).send('Please sign in through the secure demo.');
-    return next();
-  });
-}
-
-function databaseError(res, error, context) {
-  console.error('[database:' + context + ']', error.message);
-  return res.status(500).send('A database error occurred. Check the server log for details.');
-}
-
-app.get('/healthz', (req, res) => res.json({ status: 'ok' }));
-
-app.get('/login', (req, res) => {
-  res.sendFile(path.join(__dirname, 'views', 'login.html'));
-});
-
-app.post('/login', (req, res) => {
-  const username = String(req.body.username || '');
-  const password = String(req.body.password || '');
-  if (!username || !password) return res.status(400).send('Username and password are required.');
-
-  // INTENTIONALLY VULNERABLE: direct interpolation is the SQLi training exercise.
-  const query = "SELECT id, username FROM users WHERE username = '" + username +
-    "' AND password = '" + password + "';";
-
-  if (process.env.LAB_LOG_SQL === 'true') {
-    console.log('[LAB SQL] vulnerable login query:', query.replace(password, '[PASSWORD REDACTED]'));
-  }
-
-  db.get(query, (error, row) => {
-    if (error) return databaseError(res, error, 'vulnerable-login');
-    if (!row) return res.status(401).send('Invalid username or password.');
-    issueToken(res, row, 'vulnerable');
-    return res.redirect('/');
-  });
-});
-
-app.get('/secure/login', (req, res) => {
-  if (!req.cookies['csrf-token']) setCsrfCookie(res);
-  res.sendFile(path.join(__dirname, 'views', 'secure-login.html'));
-});
-
-app.post('/secure/login', validateCsrf, (req, res) => {
-  const username = String(req.body.username || '').trim();
-  const password = String(req.body.password || '');
-  if (!username || !password || username.length > 80 || password.length > 200) {
-    return res.status(400).send('Enter a valid username and password.');
-  }
-
-  db.get(
-    'SELECT id, username, password_hash FROM users WHERE username = ? LIMIT 1',
-    [username],
-    (error, row) => {
-      if (error) return databaseError(res, error, 'secure-login');
-      if (!row || !verifyPassword(password, row.password_hash)) {
-        return res.status(401).send('Invalid username or password.');
+  function requireSession(req, res, next) {
+    const token = req.cookies[sessionCookie];
+    let claims;
+    if (token) {
+      try {
+        claims = jwt.verify(token, config.secret, { ...jwtOptions, algorithms: ['HS256'] });
+      } catch {
+        res.clearCookie(sessionCookie, cookieOptions);
       }
-      issueToken(res, row, 'secure');
-      return res.redirect('/secure');
     }
-  );
-});
-
-app.get('/', authenticateMiddleware, (req, res) => {
-  const search = typeof req.query.search === 'string' ? req.query.search : '';
-  const query = search
-    ? "SELECT posts.id, users.username, posts.title, posts.content " +
-      "FROM users JOIN posts ON users.id = posts.user_id " +
-      "WHERE posts.title LIKE '%" + search + "%' ORDER BY posts.id DESC;"
-    : 'SELECT posts.id, users.username, posts.title, posts.content ' +
-      'FROM users JOIN posts ON users.id = posts.user_id ORDER BY posts.id DESC;';
-
-  if (search && process.env.LAB_LOG_SQL === 'true') {
-    console.log('[LAB SQL] vulnerable search query:', query);
+    const session = claims && typeof claims.jti === 'string' && db.findSession.get(claims.jti, unixTime());
+    if (!session) return res.redirect(303, '/secure/login');
+    req.session = session;
+    next();
   }
 
-  db.all(query, (error, rows) => {
-    if (error) return databaseError(res, error, 'vulnerable-search');
-    return res.render('blog', {
-      username: req.user.username,
-      posts: rows,
-      query: search,
-      csrfToken: req.cookies['csrf-token'] || ''
-    });
-  });
-});
-
-app.post('/create-post', authenticateMiddleware, validateCsrf, (req, res) => {
-  const title = String(req.body.title || '');
-  const content = String(req.body.content || '');
-  const authorId = Number(req.user.id);
-
-  // INTENTIONALLY VULNERABLE: values are concatenated into an INSERT statement.
-  const query = 'INSERT INTO posts (title, content, user_id) VALUES ("' +
-    title + '", "' + content + '", "' + authorId + '");';
-
-  if (process.env.LAB_LOG_SQL === 'true') {
-    console.log('[LAB SQL] vulnerable create-post query:', query);
-  }
-
-  db.run(query, (error) => {
-    if (error) return databaseError(res, error, 'vulnerable-create-post');
-    return res.redirect('/');
-  });
-});
-
-app.get('/secure', secureAuthMiddleware, (req, res) => {
-  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
-  const sql = 'SELECT posts.id, users.username, posts.title, posts.content ' +
-    'FROM users JOIN posts ON users.id = posts.user_id ' +
-    (search ? 'WHERE posts.title LIKE ? ' : '') +
-    'ORDER BY posts.id DESC';
-
-  const params = search ? ['%' + search + '%'] : [];
-  db.all(sql, params, (error, rows) => {
-    if (error) return databaseError(res, error, 'secure-search');
-    return res.render('secure-blog', {
-      username: req.user.username,
-      posts: rows,
-      query: search,
-      csrfToken: req.cookies['csrf-token'] || ''
-    });
-  });
-});
-
-app.post('/secure/create-post', secureAuthMiddleware, validateCsrf, (req, res) => {
-  const title = String(req.body.title || '').trim();
-  const content = String(req.body.content || '').trim();
-  if (!title || title.length > 120 || content.length > 5000) {
-    return res.status(400).send('Title is required (max 120 characters); content must be at most 5000 characters.');
-  }
-
-  db.run(
-    'INSERT INTO posts (title, content, user_id) VALUES (?, ?, ?)',
-    [title, content, Number(req.user.id)],
-    (error) => {
-      if (error) return databaseError(res, error, 'secure-create-post');
-      return res.redirect('/secure');
+  function requireCsrf(req, res, next) {
+    if (!verifyToken(req.body?.csrfToken, req.session.csrf)) {
+      return res.status(403).send('Invalid or missing CSRF token.');
     }
-  );
-});
+    next();
+  }
 
-app.post('/logout', validateCsrf, (req, res) => {
-  res.clearCookie('jwt-token', clearCookieOptions);
-  res.clearCookie('csrf-token', { secure: isProduction, sameSite: 'strict', path: '/' });
-  return res.redirect('/login');
-});
+  function blogPage(req, res, status = 200, error = '') {
+    const query = req.query.search === undefined ? '' : input(req.query.search, 120);
+    if (query === null) return res.status(400).send('Search terms must contain at most 120 characters.');
+    return res.status(status).render('secure-blog', {
+      username: req.session.username,
+      csrfToken: req.session.csrf,
+      posts: db.listPosts.all(query, query),
+      query,
+      error,
+      published: !error && req.query.published === '1'
+    });
+  }
 
-async function start() {
-  await initDatabase();
-  return app.listen(port, host, () => {
-    console.log('SQL Injection lab listening on http://' + host + ':' + port);
-    console.log('Vulnerable demo: /login | Secure demo: /secure/login');
+  app.get('/healthz', (_req, res) => res.json({ status: 'ok' }));
+  app.get('/', (_req, res) => res.redirect(303, '/secure'));
+  app.get('/secure/login', (req, res) => loginPage(req, res));
+  app.post('/secure/login', (req, res, next) => {
+    async function login() {
+      if (!verifyToken(req.body?.csrfToken, req.cookies[loginCookie])) {
+        return loginPage(req, res, 403, 'Login form expired. Try again.');
+      }
+      const username = input(req.body?.username, 80);
+      const password = input(req.body?.password, 200, false);
+      if (!username || !password) return loginPage(req, res, 400, 'Enter a valid username and password.');
+      const user = db.findUser.get(username);
+      const matched = await validPassword(password, user?.password_hash ?? fallbackHash);
+      if (!matched || !user) return loginPage(req, res, 401, 'Incorrect username or password.');
+      const sessionId = makeToken();
+      const token = jwt.sign({}, config.secret, { ...jwtOptions, algorithm: 'HS256', jwtid: sessionId, expiresIn: tokenAge });
+      db.deleteExpired.run(unixTime());
+      db.insertSession.run(sessionId, user.id, makeToken(), unixTime() + tokenAge);
+      res.clearCookie(loginCookie, cookieOptions);
+      res.cookie(sessionCookie, token, { ...cookieOptions, maxAge: tokenAge * 1000 });
+      return res.redirect(303, '/secure');
+    }
+    login().catch(next);
   });
+
+  app.get('/secure', requireSession, (req, res) => blogPage(req, res));
+  app.post('/secure/create-post', requireSession, requireCsrf, (req, res) => {
+    const title = input(req.body?.title, 120);
+    const content = input(req.body?.content, 5000, false);
+    if (!title || content === null) return blogPage(req, res, 400, 'Enter a title and keep content within 5000 characters.');
+    db.insertPost.run(title, content, req.session.user_id);
+    return res.redirect(303, '/secure?published=1');
+  });
+  app.post('/logout', requireSession, requireCsrf, (req, res) => {
+    db.deleteSession.run(req.session.id);
+    res.clearCookie(sessionCookie, cookieOptions);
+    return res.redirect(303, '/secure/login');
+  });
+
+  app.use((_req, res) => res.status(404).send('Page not found.'));
+  app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+    if (error.status === 413) return res.status(413).send('Request is too large.');
+    if (error.status === 400) return res.status(400).send('Invalid request.');
+    logger.error(JSON.stringify({ event: 'request_failed', method: req.method, error: error.code ?? error.name }));
+    return res.status(500).send('An unexpected error occurred.');
+  });
+  return app;
 }
 
-if (require.main === module) {
-  start().catch((error) => {
-    console.error('Unable to start SQL Injection lab:', error);
+export async function start(env = process.env, logger = console) {
+  const config = configuration(env);
+  const initialUser = config.username
+    ? { username: config.username, hash: await makePasswordHash(config.password) }
+    : null;
+  const fallbackHash = await makePasswordHash(makeToken());
+  const db = openDatabase(config.dbPath, initialUser);
+  let server;
+  try {
+    const app = createApp(db, config, fallbackHash, logger);
+    server = await new Promise((resolveServer, reject) => {
+      const listener = app.listen(config.port, host);
+      listener.once('listening', () => {
+        listener.removeListener('error', reject);
+        resolveServer(listener);
+      });
+      listener.once('error', reject);
+    });
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+  server.once('close', () => db.close());
+  return server;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  start().then((server) => {
+    console.info('Secure SQL Injection portfolio app listening at http://' + host + ':' + server.address().port);
+    for (const signal of ['SIGINT', 'SIGTERM']) {
+      process.once(signal, () => server.close());
+    }
+  }).catch((error) => {
+    console.error('Startup failed:', error.message);
     process.exitCode = 1;
   });
 }
-
-module.exports = { app, start, authenticateMiddleware, secureAuthMiddleware, validateCsrf };
