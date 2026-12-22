@@ -11,6 +11,16 @@ Kết quả trong [log local](evidence/local-verification.txt) được ghi trê
 | Từ chối schema cũ | Đạt. Schema đối chiếu giữ nguyên. |
 | npm audit | 0 lỗ hổng được báo tại thời điểm chạy. |
 
+## Đối chiếu theo phát hiện
+
+| Mã | Kiểm tra trên Secure | Kết quả |
+| --- | --- | --- |
+| SQLI-01 | Đăng nhập bằng tài khoản hợp lệ. Gửi mật khẩu sai với form và CSRF hợp lệ. | Đăng nhập thành công. Mật khẩu sai trả 401. |
+| SQLI-02 | Tìm tiêu đề có dấu nháy. Tìm từ khóa không khớp. Gửi trường tìm kiếm lặp. | Trả bài tương ứng, danh sách rỗng hoặc phản hồi 400 theo từng trường hợp. |
+| SQLI-03 | Tạo bài hợp lệ. Gửi form thiếu tiêu đề khi đã xác thực. Kiểm tra danh sách sau yêu cầu bị từ chối. | Bài hợp lệ xuất hiện. Form lỗi trả 400 và không tạo bài trong ca đó. |
+
+Các kết quả trên xác nhận hồi quy ứng dụng Secure. Kết luận về tác động trên bản cũ dựa vào [dấu vết mã nguồn](PENTEST_REPORT.md).
+
 ## Nghiệm thu trên trình duyệt
 
 Chrome headless đạt 5/5 trên database tạm. Ca kiểm tra xác nhận POST đăng nhập cùng origin, tạo và tìm bài tiếng Việt, logout, lưu bài khi khởi động một tiến trình mới và bố cục tại 390 × 844. [Log nghiệm thu](evidence/browser-acceptance.txt) · [Ảnh điện thoại](evidence/secure-mobile.png)

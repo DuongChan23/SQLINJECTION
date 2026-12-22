@@ -38,6 +38,7 @@ Các ca kiểm thử chạy HTTP trên loopback với cổng động và SQLite 
 - [Mô hình rủi ro](THREAT_MODEL.md)
 - [Báo cáo dependencies](DEPENDENCY_REMEDIATION.md)
 - [Kết quả xác minh](VERIFICATION.md)
+- [Báo cáo đánh giá SQL Injection và cách phát hiện](PENTEST_REPORT.md)
 - [Báo cáo khắc phục](REMEDIATION_REPORT.md)
 - [Báo cáo kiểm thử lại](RETEST_REPORT.md)
 - [Danh mục minh chứng](evidence/README.md)
