@@ -1,12 +1,7 @@
-# Kết quả xác minh local
+# Kết quả xác minh
 
-- Môi trường Windows, Node.js v24.21.0 và npm 11.19.0.
-- Cài đặt sạch từ lockfile bằng npm ci với install scripts bị tắt.
-- Kiểm tra cú pháp JavaScript đạt 3/3. Kiểm thử HTTP và SQLite đạt 4/4.
-- CLI smoke test đạt. Trang đăng nhập trả 200 HTML và healthz trả 200 JSON.
-- npm audit báo 0 lỗ hổng tại thời điểm kiểm tra.
-
-GitHub Actions đã có cấu hình trong gói. Chưa push hoặc chạy workflow trên GitHub. Các kết quả áp dụng cho bản Secure dựng lại trong gói này. Chưa kiểm tra giao diện trên trình duyệt hoặc tái sử dụng dữ liệu SQLite cũ.
-
-
-Đã chạy lại 4/4 ca sau khi sửa chính sách Referrer-Policy. Các ca POST hợp lệ gửi Origin cùng địa chỉ. Origin null hoặc khác cổng vẫn trả 403.
+- Windows với Node.js v24.21.0. Cài sạch từ lockfile bằng `npm ci --ignore-scripts`.
+- Kiểm tra cú pháp JavaScript đạt 3/3 và kiểm thử HTTP với SQLite tạm đạt 4/4. `npm audit` báo 0 lỗ hổng tại thời điểm chạy. [Log local](evidence/local-verification.txt)
+- Kiểm tra CLI trước đó xác nhận trang đăng nhập trả HTTP 200 HTML và `/healthz` trả HTTP 200 JSON.
+- Nghiệm thu Chrome headless đạt 5/5, gồm luồng đăng nhập, tạo và tìm bài tiếng Việt, đăng xuất, dữ liệu sau restart và giao diện 390 × 844. [Log trình duyệt](evidence/browser-acceptance.txt) · [Ảnh giao diện điện thoại](evidence/secure-mobile.png)
+- Kiểm thử tự động và nghiệm thu chạy local với database tạm. Báo cáo áp dụng cho bản Secure.

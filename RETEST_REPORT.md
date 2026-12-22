@@ -11,4 +11,8 @@ Kết quả trong [log local](evidence/local-verification.txt) được ghi trê
 | Từ chối schema cũ | Đạt. Schema đối chiếu giữ nguyên. |
 | npm audit | 0 lỗ hổng được báo tại thời điểm chạy. |
 
+## Nghiệm thu trên trình duyệt
+
+Chrome headless đạt 5/5 trên database tạm. Ca kiểm tra xác nhận POST đăng nhập cùng origin, tạo và tìm bài tiếng Việt, logout, lưu bài khi khởi động một tiến trình mới và bố cục tại 390 × 844. [Log nghiệm thu](evidence/browser-acceptance.txt) · [Ảnh điện thoại](evidence/secure-mobile.png)
+
 Ảnh trong [danh mục minh chứng](evidence/README.md) ghi nhận giao diện thực tế. Các ca kiểm thử trên là kiểm thử phòng thủ cho Secure. Phần so sánh hành vi thực nghiệm của bản Vulnerable và ảnh trước khắc phục chưa được ghi nhận.
