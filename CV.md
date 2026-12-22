@@ -1,7 +1,9 @@
 # Mô tả dự án cho CV
 
-**SQL Injection Remediation Lab | Node.js, Express, EJS, SQLite**
+**SQL Injection Remediation Lab** · Node.js, Express, EJS, SQLite
 
-- Rà soát luồng đăng nhập, tìm kiếm và tạo bài viết để xác định vị trí dữ liệu người dùng đi vào câu lệnh SQL.
-- Xây dựng phiên bản Secure độc lập với truy vấn tham số hóa, xác thực phiên, CSRF và SQLite riêng.
-- Ghi lại 4 ca kiểm thử tích hợp local cho chức năng, persistence, cách ly cấu hình và từ chối schema không tương thích.
+- Rà soát mã nguồn và xác định ba vị trí SQL Injection trong đăng nhập, tìm kiếm và tạo bài. Ghi lại dấu vết từ đầu vào HTTP đến truy vấn SQLite và tác động tiềm tàng.
+- Xây dựng bản Secure dùng truy vấn tham số hóa, xác thực phiên, CSRF, lọc quyền xem bài và nâng cấp SQLite giữ dữ liệu cũ.
+- Xác minh bằng 9 ca kiểm thử tích hợp và 6 mục nghiệm thu Chrome. Công bố mã nguồn, báo cáo khắc phục và log kiểm thử trên GitHub.
+
+[GitHub Release v1.1.0](https://github.com/DuongChan23/SQLINJECTION/releases/tag/v1.1.0) · [Ma trận kiểm thử](SQLI_COVERAGE.md)
