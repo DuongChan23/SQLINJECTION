@@ -14,6 +14,11 @@
       <form class="search-container" method="GET" action="/secure">
         <label class="visually-hidden" for="search">Search posts</label>
         <input id="search" type="text" name="search" maxlength="120" placeholder="Search posts..." value="<%= query || '' %>">
+        <label class="visually-hidden" for="sort">Post order</label>
+        <select id="sort" name="sort">
+          <option value="newest"<%= sort === 'newest' ? ' selected' : '' %>>Newest first</option>
+          <option value="oldest"<%= sort === 'oldest' ? ' selected' : '' %>>Oldest first</option>
+        </select>
         <button type="submit">Search</button>
       </form>
       <form action="/logout" method="POST">
@@ -29,7 +34,11 @@
           <article class="post">
             <h3><%= post.title %></h3>
             <div class="post-content"><%= post.content %></div>
-            <div class="post-meta"><span>Posted by: <%= post.username %></span><span>ID: <%= post.id %></span></div>
+            <div class="post-meta">
+              <span>Posted by: <%= post.username %></span>
+              <span>ID: <%= post.id %></span>
+              <% if (post.visibility === 'private') { %><span>Private</span><% } %>
+            </div>
           </article>
         <% }); %>
       <% } else { %>
@@ -49,6 +58,13 @@
         <div class="input-group">
           <label for="post-content">Content</label>
           <textarea id="post-content" name="content" maxlength="5000"></textarea>
+        </div>
+        <div class="input-group">
+          <label for="post-visibility">Visibility</label>
+          <select id="post-visibility" name="visibility">
+            <option value="shared">All signed-in users</option>
+            <option value="private">Only me</option>
+          </select>
         </div>
         <button type="submit" class="logout-btn">PUBLISH POST</button>
       </form>

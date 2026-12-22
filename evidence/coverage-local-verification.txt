@@ -1,0 +1,86 @@
+SQLINJECTION Secure - Extended local verification
+UTC: 2026-12-22T10:32:38.2542955Z
+Node: v24.21.0
+SQLite: temporary fixtures only
+
+> npm.cmd run check
+
+> sqlinjection-secure-app@1.0.0 check
+> node --check server.js && node --check database.js && node --check test/app.test.js
+
+Exit code: 0
+
+> npm.cmd test -- --test-reporter=tap
+
+> sqlinjection-secure-app@1.0.0 test
+> node --test --test-reporter=tap
+
+TAP version 13
+# Subtest: normal login, publishing, literal search, logout and session revocation
+ok 1 - normal login, publishing, literal search, logout and session revocation
+  ---
+  duration_ms: 237.5321
+  type: 'test'
+  ...
+# Subtest: rejects invalid credentials, missing CSRF, foreign origin and invalid form fields
+ok 2 - rejects invalid credentials, missing CSRF, foreign origin and invalid form fields
+  ---
+  duration_ms: 251.8492
+  type: 'test'
+  ...
+# Subtest: persists posts over restart and keeps independently configured databases apart
+ok 3 - persists posts over restart and keeps independently configured databases apart
+  ---
+  duration_ms: 390.9297
+  type: 'test'
+  ...
+# Subtest: refuses a pre-existing database that belongs to a different app
+ok 4 - refuses a pre-existing database that belongs to a different app
+  ---
+  duration_ms: 84.461
+  type: 'test'
+  ...
+# Subtest: search applies visibility for both the title and the content
+ok 5 - search applies visibility for both the title and the content
+  ---
+  duration_ms: 206.3748
+  type: 'test'
+  ...
+# Subtest: permits only supported sort options and preserves literal search of stored text
+ok 6 - permits only supported sort options and preserves literal search of stored text
+  ---
+  duration_ms: 259.743
+  type: 'test'
+  ...
+# Subtest: rejects malformed cookies and expires the cookie when the server session expires
+ok 7 - rejects malformed cookies and expires the cookie when the server session expires
+  ---
+  duration_ms: 132.1253
+  type: 'test'
+  ...
+# Subtest: returns a generic response and log event when the storage layer fails
+ok 8 - returns a generic response and log event when the storage layer fails
+  ---
+  duration_ms: 135.1593
+  type: 'test'
+  ...
+# Subtest: migrates the Secure v1 schema without losing accounts, posts or sessions table
+ok 9 - migrates the Secure v1 schema without losing accounts, posts or sessions table
+  ---
+  duration_ms: 146.8717
+  type: 'test'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 9
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2075.0991
+Exit code: 0
+
+> npm.cmd audit --audit-level=high
+found 0 vulnerabilities
+Exit code: 0

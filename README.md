@@ -13,6 +13,12 @@ npm start
 
 Mở [trang đăng nhập Secure](http://127.0.0.1:3001/secure/login) hoặc kiểm tra [health endpoint](http://127.0.0.1:3001/healthz). Sau khi tạo database thành công, có thể xóa hai biến bootstrap khỏi `.env`. Database lưu tại `data/secure.sqlite` mặc định. Giữ file này khi khởi động lại. Dùng `Ctrl+C` để dừng ứng dụng.
 
+## Quyền xem và sắp xếp
+
+Khi tạo bài, chọn **All signed-in users** để chia sẻ hoặc **Only me** để chỉ tài khoản tác giả xem và tìm được bài. Trang blog mặc định hiển thị bài mới trước và có lựa chọn **Oldest first**.
+
+Khi cập nhật từ Secure v1.0.0, bản mới nâng cấp SQLite tự động và giữ các bài hiện có ở chế độ chia sẻ như trước. Dùng lại file SQLite hiện tại để giữ dữ liệu. Sao lưu file trước khi nâng cấp nếu bạn muốn quay về bản v1.
+
 ## Ảnh demo
 
 Trang đăng nhập Secure.
@@ -31,9 +37,11 @@ npm test
 npm audit --audit-level=high
 ```
 
-Các ca kiểm thử chạy HTTP trên loopback với cổng động và SQLite tạm. Bạn có thể chạy toàn bộ kiểm tra từ terminal. [Kết quả kiểm thử local](evidence/local-verification.txt) ghi lại kết quả cú pháp, 4 ca kiểm thử và npm audit. Gói portfolio chạy kiểm thử local và có thể dùng mà không cần GitHub Actions. Xem [kiến trúc](ARCHITECTURE.md) và [kế hoạch kiểm thử](SECURITY_TEST_PLAN.md).
+Các ca kiểm thử chạy HTTP trên loopback với cổng động và SQLite tạm. Bạn có thể chạy toàn bộ kiểm tra từ terminal. [Kết quả kiểm thử local](evidence/local-verification.txt) ghi lại kết quả ở bản v1.0.0. Bản cập nhật có [9 ca tích hợp và kết quả audit](evidence/coverage-local-verification.txt). Gói portfolio chạy kiểm thử local và có thể dùng mà không cần GitHub Actions. Xem [kiến trúc](ARCHITECTURE.md) và [kế hoạch kiểm thử](SECURITY_TEST_PLAN.md).
 
 ## Hồ sơ portfolio
+
+- [Ma trận 8 hạng mục kiểm thử phòng thủ](SQLI_COVERAGE.md)
 
 - [Mô hình rủi ro](THREAT_MODEL.md)
 - [Báo cáo dependencies](DEPENDENCY_REMEDIATION.md)

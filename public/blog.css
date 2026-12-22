@@ -5,16 +5,18 @@ main, .header-content, .warning-banner { width: min(68rem, 100% - 2rem); margin-
 main { display: grid; grid-template-columns: 2fr 1fr; align-items: start; gap: 1.5rem; padding-block: 2rem; }
 header { background: #fff; border-block: 1px solid #c9dcd7; }
 .header-content { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; padding-block: 1rem; }
-.search-container { display: flex; flex: 1 1 15rem; gap: .5rem; }
+.search-container { display: flex; flex: 1 1 20rem; flex-wrap: wrap; gap: .5rem; }
+.search-container input { flex: 1 1 9rem; width: auto; }
 .login { display: block; max-width: 27rem; margin-top: 8vh; }
 .warning-banner, .app-label { color: #1a6350; font-weight: 700; padding-block: .75rem; }
 a { color: #145a47; font-weight: 650; }
 .post, .new-post, .login form { background: #fff; border: 1px solid #c9dcd7; border-radius: .75rem; padding: 1.25rem; margin-bottom: 1rem; }
 h1, h2, h3 { line-height: 1.2; margin-top: 0; }
-label, input, textarea { display: block; }
+label, input, textarea, select { display: block; }
 label { font-weight: 650; }
-input, textarea, button { font: inherit; min-height: 2.75rem; border-radius: .4rem; }
-input, textarea { width: 100%; min-width: 0; border: 1px solid #77918a; background: #fff; color: inherit; padding: .5rem .75rem; }
+input, textarea, select, button { font: inherit; min-height: 2.75rem; border-radius: .4rem; }
+input, textarea, select { width: 100%; min-width: 0; border: 1px solid #77918a; background: #fff; color: inherit; padding: .5rem .75rem; }
+.search-container select { width: auto; }
 textarea { min-height: 7rem; resize: vertical; }
 button { color: white; background: #145a47; border: 1px solid transparent; padding: .5rem 1rem; cursor: pointer; }
 button:hover { background: #0a4334; }

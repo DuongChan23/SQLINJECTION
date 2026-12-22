@@ -16,10 +16,11 @@ const cookieOptions = { httpOnly: true, sameSite: 'strict', path: '/' };
 const deriveKey = promisify(scrypt);
 const makeToken = () => randomBytes(32).toString('hex');
 const unixTime = () => Math.floor(Date.now() / 1000);
+const tokenPattern = /^[0-9a-f]{64}$/;
 
 function verifyToken(actual, expected) {
   if (typeof actual !== 'string' || typeof expected !== 'string') return false;
-  if (!/^[0-9a-f]{64}$/.test(actual) || !/^[0-9a-f]{64}$/.test(expected)) return false;
+  if (!tokenPattern.test(actual) || !tokenPattern.test(expected)) return false;
   return timingSafeEqual(Buffer.from(actual, 'hex'), Buffer.from(expected, 'hex'));
 }
 
@@ -44,7 +45,7 @@ function configuration(env) {
   const port = Number(env.SECURE_PORT ?? 3001);
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Invalid SECURE_PORT.');
   const secret = env.SECURE_JWT_SECRET;
-  if (typeof secret !== 'string' || !/^[0-9a-f]{64}$/.test(secret)) {
+  if (typeof secret !== 'string' || !tokenPattern.test(secret)) {
     throw new Error('SECURE_JWT_SECRET must be 64 lowercase hexadecimal characters.');
   }
   const username = input(env.SECURE_BOOTSTRAP_USERNAME, 80);
@@ -80,7 +81,8 @@ function createApp(db, config, fallbackHash, logger) {
   app.use(cookieParser());
 
   function loginPage(req, res, status = 200, error = '') {
-    const csrfToken = /^[0-9a-f]{64}$/.test(req.cookies[loginCookie]) ? req.cookies[loginCookie] : makeToken();
+    const cookie = req.cookies[loginCookie];
+    const csrfToken = typeof cookie === 'string' && tokenPattern.test(cookie) ? cookie : makeToken();
     res.cookie(loginCookie, csrfToken, { ...cookieOptions, maxAge: 15 * 60 * 1000 });
     return res.status(status).render('login', { csrfToken, error });
   }
@@ -88,15 +90,19 @@ function createApp(db, config, fallbackHash, logger) {
   function requireSession(req, res, next) {
     const token = req.cookies[sessionCookie];
     let claims;
-    if (token) {
+    if (typeof token === 'string') {
       try {
         claims = jwt.verify(token, config.secret, { ...jwtOptions, algorithms: ['HS256'] });
       } catch {
-        res.clearCookie(sessionCookie, cookieOptions);
+        // A rejected cookie has no session to look up.
       }
     }
-    const session = claims && typeof claims.jti === 'string' && db.findSession.get(claims.jti, unixTime());
-    if (!session) return res.redirect(303, '/secure/login');
+    const sessionId = claims?.jti;
+    const session = typeof sessionId === 'string' && tokenPattern.test(sessionId) && db.findSession.get(sessionId, unixTime());
+    if (!session) {
+      if (token !== undefined) res.clearCookie(sessionCookie, cookieOptions);
+      return res.redirect(303, '/secure/login');
+    }
     req.session = session;
     next();
   }
@@ -111,11 +117,14 @@ function createApp(db, config, fallbackHash, logger) {
   function blogPage(req, res, status = 200, error = '') {
     const query = req.query.search === undefined ? '' : input(req.query.search, 120);
     if (query === null) return res.status(400).send('Search terms must contain at most 120 characters.');
+    const sort = req.query.sort ?? 'newest';
+    if (sort !== 'newest' && sort !== 'oldest') return res.status(400).send('Invalid post order.');
     return res.status(status).render('secure-blog', {
       username: req.session.username,
       csrfToken: req.session.csrf,
-      posts: db.listPosts.all(query, query),
+      posts: db.listPosts.all(req.session.user_id, query, query, sort),
       query,
+      sort,
       error,
       published: !error && req.query.published === '1'
     });
@@ -151,7 +160,9 @@ function createApp(db, config, fallbackHash, logger) {
     const title = input(req.body?.title, 120);
     const content = input(req.body?.content, 5000, false);
     if (!title || content === null) return blogPage(req, res, 400, 'Enter a title and keep content within 5000 characters.');
-    db.insertPost.run(title, content, req.session.user_id);
+    const visibility = req.body?.visibility ?? 'shared';
+    if (visibility !== 'shared' && visibility !== 'private') return blogPage(req, res, 400, 'Choose a valid visibility.');
+    db.insertPost.run(title, content, req.session.user_id, visibility);
     return res.redirect(303, '/secure?published=1');
   });
   app.post('/logout', requireSession, requireCsrf, (req, res) => {
@@ -165,7 +176,8 @@ function createApp(db, config, fallbackHash, logger) {
     if (res.headersSent) return next(error);
     if (error.status === 413) return res.status(413).send('Request is too large.');
     if (error.status === 400) return res.status(400).send('Invalid request.');
-    logger.error(JSON.stringify({ event: 'request_failed', method: req.method, error: error.code ?? error.name }));
+    const category = error.code === 'ERR_SQLITE_ERROR' ? 'database' : 'unexpected';
+    logger.error(JSON.stringify({ event: 'request_failed', method: req.method, category }));
     return res.status(500).send('An unexpected error occurred.');
   });
   return app;
