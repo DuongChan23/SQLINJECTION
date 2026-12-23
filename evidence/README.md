@@ -1,5 +1,7 @@
 # Minh chứng portfolio
 
+[Đối chiếu minh chứng theo từng phát hiện SQL Injection](FINDINGS.md).
+
 | Tệp | Nội dung |
 | --- | --- |
 | [secure-login.png](secure-login.png) | Form đăng nhập Secure trước khi nhập thông tin. |

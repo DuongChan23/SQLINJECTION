@@ -15,6 +15,8 @@ Kết quả trong [log local](evidence/local-verification.txt) được ghi trê
 
 Đạt 9/9 ca tích hợp và 6/6 mục nghiệm thu Chrome trên database tạm. Xem [ma trận 8 hạng mục và ca nâng cấp SQLite](SQLI_COVERAGE.md).
 
+Xem [đối chiếu dòng mã, bản sửa và ca kiểm thử theo từng phát hiện](evidence/FINDINGS.md).
+
 ## Đối chiếu theo phát hiện
 
 | Mã | Kiểm tra trên Secure | Kết quả |
